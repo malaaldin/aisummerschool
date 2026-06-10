@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Health Equity Explorer</title>
+<meta name="description" content="Explore racial and ethnic health disparities across the United States." />
+
+<!-- Tailwind Play CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Plotly.js -->
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Google Fonts: Space Grotesk (display) + Inter (body) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  /* ── Design tokens ─────────────────────────────────── */
+  :root{
+    --bg:#05090f;
+    --s1:#0c1526;  /* surface */
+    --s2:#111f36;  /* surface elevated */
+    --bd:#1a3050;  /* border */
+    --t:#e2e8f0;   /* text */
+    --tm:#4e6a8a;  /* text-muted */
+    --teal:#0fb8a9;
+    --teal-d:rgba(15,184,169,.12);
+    --gold:#f59e0b;
+    --red:#f43f5e;
+    --green:#22c55e;
+  }
+  /* ── Reset ─────────────────────────────────────────── */
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t)}
+  h1,h2,h3,.display{font-family:'Space Grotesk',system-ui,sans-serif}
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-track{background:var(--s1)}
+  ::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+  /* ── Nav ───────────────────────────────────────────── */
+  .nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;font-size:12.5px;color:var(--tm);transition:all .15s;cursor:pointer;text-decoration:none;border:1px solid transparent}
+  .nav-item:hover{background:var(--s2);color:var(--t);border-color:var(--bd)}
+  .nav-item.active{background:linear-gradient(90deg,var(--teal-d),transparent);color:#fff;border-color:rgba(15,184,169,.28)}
+  .nav-item .icon{width:15px;height:15px;flex-shrink:0;opacity:.55;transition:opacity .15s}
+  .nav-item.active .icon{opacity:1;color:var(--teal)}
+  /* ── Cards ─────────────────────────────────────────── */
+  .stat-card{background:var(--s1);border-radius:12px;border:1px solid var(--bd);padding:18px;transition:border-color .2s}
+  .stat-card:hover{border-color:var(--teal)}
+  .chart-box{background:var(--s1);border-radius:14px;border:1px solid var(--bd);padding:20px}
+  .chart-box h2{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:600;color:var(--t);margin-bottom:3px}
+  .chart-box p{font-size:11.5px;color:var(--tm);margin-bottom:14px}
+  /* ── Pills ─────────────────────────────────────────── */
+  .pill{display:inline-block;padding:5px 14px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid;cursor:pointer;transition:all .13s}
+  .pill-on{background:var(--teal-d);color:var(--teal);border-color:rgba(15,184,169,.38)}
+  .pill-off{background:transparent;color:var(--tm);border-color:var(--bd)}
+  .pill-off:hover{border-color:rgba(15,184,169,.4);color:var(--t)}
+  /* ── Badges ────────────────────────────────────────── */
+  .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600}
+  .badge-critical{background:rgba(244,63,94,.14);color:#fda4af;border:1px solid rgba(244,63,94,.28)}
+  .badge-high{background:rgba(239,68,68,.11);color:#fca5a5;border:1px solid rgba(239,68,68,.22)}
+  .badge-medium{background:rgba(245,158,11,.12);color:#fcd34d;border:1px solid rgba(245,158,11,.24)}
+  .badge-low{background:rgba(34,197,94,.09);color:#86efac;border:1px solid rgba(34,197,94,.2)}
+  /* ── Ethics ────────────────────────────────────────── */
+  .ethics{background:rgba(15,184,169,.05);border:1px solid rgba(15,184,169,.18);border-radius:10px;padding:12px 16px;font-size:12px;color:#5eead4;line-height:1.6;margin-bottom:22px}
+  .ethics strong{color:#2dd4bf}
+  /* ── Forms ─────────────────────────────────────────── */
+  select,input[type=text]{padding:7px 11px;border-radius:8px;border:1px solid var(--bd);background:var(--s2);color:var(--t);font-size:12.5px;font-family:inherit;outline:none;transition:border .15s}
+  select:focus,input[type=text]:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,184,169,.1)}
+  /* ── Table ─────────────────────────────────────────── */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{padding:9px 14px;text-align:left;font-size:10px;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.06em;background:var(--s2);border-bottom:1px solid var(--bd)}
+  td{padding:9px 14px;border-bottom:1px solid rgba(26,48,80,.5);color:#cbd5e1}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  /* ── Leaflet dark ───────────────────────────────────── */
+  .leaflet-container{border-radius:10px;font-family:inherit;background:var(--s2)}
+  .leaflet-tile-pane{filter:brightness(.55) saturate(.6) invert(1) hue-rotate(195deg)}
+  .leaflet-control-zoom a{background:var(--s2)!important;color:var(--t)!important;border-color:var(--bd)!important}
+  .leaflet-popup-content-wrapper{background:var(--s2);color:var(--t);border:1px solid var(--bd);box-shadow:0 8px 32px rgba(0,0,0,.6)}
+  .leaflet-popup-tip{background:var(--s2)}
+  /* ── Animations ────────────────────────────────────── */
+  .fade-in{animation:fadeUp .3s ease-out}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media(max-width:768px){#sidebar{display:none}}
+</style>
+</head>
+
+<body style="display:flex;height:100vh;overflow:hidden">
+
+<!-- ──────────────── SIDEBAR ──────────────────────────────────────────────── -->
+<aside id="sidebar" style="width:232px;background:var(--s1);border-right:1px solid var(--bd);display:flex;flex-direction:column;height:100vh;overflow-y:auto;flex-shrink:0">
+
+  <!-- Logo -->
+  <div style="padding:18px 14px 16px;border-bottom:1px solid var(--bd)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:34px;height:34px;background:linear-gradient(135deg,#0fb8a9,#0284c7);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 18px rgba(15,184,169,.35)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </div>
+      <div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;color:#fff;line-height:1.2">Health Equity</div>
+        <div style="font-size:11px;color:var(--teal);line-height:1.2">Explorer</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <nav style="flex:1;padding:10px 8px;display:flex;flex-direction:column;gap:2px">
+    <a class="nav-item active" id="nav-dashboard" onclick="navigate('dashboard')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <div><div style="font-weight:500">National Dashboard</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Overview & key disparities</div></div>
+    </a>
+    <a class="nav-item" id="nav-health" onclick="navigate('health')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <div><div style="font-weight:500">Health Outcomes</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Disease burden & mortality</div></div>
+    </a>
+    <a class="nav-item" id="nav-social" onclick="navigate('social')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      <div><div style="font-weight:500">Social Determinants</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Poverty, housing, education</div></div>
+    </a>
+    <a class="nav-item" id="nav-environment" onclick="navigate('environment')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <div><div style="font-weight:500">Environmental Justice</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Pollution & exposure burden</div></div>
+    </a>
+    <a class="nav-item" id="nav-policy" onclick="navigate('policy')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <div><div style="font-weight:500">Policy Explorer</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Medicaid, legislation</div></div>
+    </a>
+    <a class="nav-item" id="nav-resources" onclick="navigate('resources')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <div><div style="font-weight:500">Resource Finder</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Clinics & community health</div></div>
+    </a>
+    <a class="nav-item" id="nav-calculator" onclick="navigate('calculator')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
+      <div><div style="font-weight:500">Disparity Calculator</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Compute rate ratios</div></div>
+    </a>
+    <a class="nav-item" id="nav-rankings" onclick="navigate('rankings')">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 20 18 10"/><polyline points="12 20 12 4"/><polyline points="6 20 6 14"/></svg>
+      <div><div style="font-weight:500">County Rankings</div><div style="font-size:10.5px;color:var(--tm);margin-top:1px">Health equity index</div></div>
+    </a>
+  </nav>
+
+  <!-- Footer -->
+  <div style="padding:12px 14px;border-top:1px solid var(--bd)">
+    <div style="font-size:9.5px;color:var(--tm);line-height:1.6">
+      Sources: CDC PLACES · Census ACS<br>County Health Rankings · EPA EJScreen
+    </div>
+    <div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;font-size:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:6px;padding:3px 8px;color:#fcd34d">
+      <span style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
+      Demo data active
+    </div>
+  </div>
+</aside>
+
+<!-- ──────────────── MAIN ─────────────────────────────────────────────────── -->
+<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+  <!-- Topbar -->
+  <header style="background:var(--s1);border-bottom:1px solid var(--bd);padding:13px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;z-index:10">
+    <div>
+      <h1 id="page-title" style="font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:600;color:#fff;margin:0;line-height:1.3">National Dashboard</h1>
+      <p id="page-subtitle" style="font-size:11.5px;color:var(--tm);margin:2px 0 0">Racial and ethnic health disparities across the United States</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:11px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:4px 10px;color:#fcd34d">
+        ● Demo dataset
+      </span>
+      <a href="https://github.com/" target="_blank" style="font-size:11px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:4px 10px;color:var(--tm);text-decoration:none">
+        GitHub ↗
+      </a>
+    </div>
+  </header>
+
+  <!-- Page content -->
+  <div id="content" style="flex:1;overflow-y:auto;padding:24px 26px"></div>
+</div>
+
+<!-- ──────────────── JAVASCRIPT ───────────────────────────────────────────── -->
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────────────────────────
+
+const RACE_LABELS = { white:'Non-Hispanic White', black:'Black/African Am.', hispanic:'Hispanic/Latino', asian:'Asian', aian:'AIAN' };
+const RACE_COLORS = { white:'#3b82f6', black:'#8b5cf6', hispanic:'#f59e0b', asian:'#10b981', aian:'#ef4444' };
+const RACES = ['white','black','hispanic','asian','aian'];
+
+const OUTCOME_LABELS = { diabetes:'Diabetes', obesity:'Obesity', hypertension:'Hypertension', chd:'Coronary Heart Disease', stroke:'Stroke', asthma:'Asthma', depression:'Depression' };
+const MORTALITY_LABELS = { all:'All-Cause', chd:'Heart Disease', cancer:'Cancer', stroke:'Stroke', diabetes:'Diabetes', maternal:'Maternal Mortality', infant:'Infant Mortality', drug:'Drug Overdose' };
+
+const COUNTIES = [
+  { fips:'46102', name:'Oglala Lakota County', state:'SD', pop:14177, di:95, level:'critical',
+    dem:{white:0.07,black:0.005,hispanic:0.02,asian:0.005,aian:0.87},
+    sd:{poverty:0.512,income:28800,uninsured:0.248,food:0.382,unemployment:0.228,segregation:0.52,exercise:0.12,pcp:4800,housing:0.31},
+    ho:{aian:{diabetes:0.221,obesity:0.542,hypertension:0.498,chd:0.148,stroke:0.092,asthma:0.138,depression:0.318},
+        white:{diabetes:0.102,obesity:0.382,hypertension:0.428,chd:0.072,stroke:0.042,asthma:0.088,depression:0.238}},
+    mort:{aian:{all:1648,chd:382,cancer:298,stroke:112,diabetes:124,maternal:114,infant:24.8,drug:78},
+          white:{all:972,chd:228,cancer:198,stroke:54,diabetes:36,maternal:28,infant:9.2,drug:52}},
+    env:{pm25:4.2,ozone:42,lead:52,superfund:28,traffic:12,airtox:18,ej:62},
+    comp:{social:98,env:52,access:98,outcomes:96} },
+
+  { fips:'28143', name:'Tunica County', state:'MS', pop:9632, di:89, level:'critical',
+    dem:{white:0.28,black:0.72,hispanic:0.02,asian:0.002,aian:0.002},
+    sd:{poverty:0.368,income:28600,uninsured:0.168,food:0.342,unemployment:0.158,segregation:0.58,exercise:0.12,pcp:4800,housing:0.32},
+    ho:{black:{diabetes:0.198,obesity:0.532,hypertension:0.598,chd:0.138,stroke:0.088,asthma:0.158,depression:0.218},
+        white:{diabetes:0.118,obesity:0.408,hypertension:0.468,chd:0.092,stroke:0.054,asthma:0.108,depression:0.258}},
+    mort:{black:{all:1418,chd:398,cancer:288,stroke:102,diabetes:88,maternal:92,infant:20.8,drug:42},
+          white:{all:1028,chd:248,cancer:212,stroke:62,diabetes:46,maternal:28,infant:10.4,drug:52}},
+    env:{pm25:8.2,ozone:58,lead:62,superfund:42,traffic:14,airtox:28,ej:68},
+    comp:{social:92,env:62,access:96,outcomes:88} },
+
+  { fips:'48427', name:'Starr County', state:'TX', pop:65920, di:83, level:'critical',
+    dem:{white:0.01,black:0.002,hispanic:0.97,asian:0.002,aian:0.004},
+    sd:{poverty:0.348,income:30200,uninsured:0.288,food:0.318,unemployment:0.142,segregation:0.08,exercise:0.18,pcp:2800,housing:0.32},
+    ho:{hispanic:{diabetes:0.198,obesity:0.512,hypertension:0.462,chd:0.088,stroke:0.052,asthma:0.108,depression:0.178},
+        white:{diabetes:0.092,obesity:0.352,hypertension:0.412,chd:0.062,stroke:0.036,asthma:0.082,depression:0.198}},
+    mort:{hispanic:{all:748,chd:178,cancer:148,stroke:52,diabetes:72,maternal:38,infant:8.4,drug:22},
+          white:{all:882,chd:192,cancer:178,stroke:46,diabetes:32,maternal:18,infant:6.8,drug:28}},
+    env:{pm25:6.4,ozone:62,lead:32,superfund:18,traffic:28,airtox:28,ej:58},
+    comp:{social:88,env:48,access:82,outcomes:82} },
+
+  { fips:'26163', name:'Wayne County', state:'MI', pop:1793561, di:82, level:'critical',
+    dem:{white:0.46,black:0.39,hispanic:0.06,asian:0.04,aian:0.004},
+    sd:{poverty:0.212,income:45100,uninsured:0.092,food:0.178,unemployment:0.118,segregation:0.73,exercise:0.68,pcp:1820,housing:0.38},
+    ho:{black:{diabetes:0.162,obesity:0.491,hypertension:0.562,chd:0.108,stroke:0.062,asthma:0.142,depression:0.189},
+        white:{diabetes:0.094,obesity:0.365,hypertension:0.438,chd:0.072,stroke:0.038,asthma:0.098,depression:0.215},
+        hispanic:{diabetes:0.131,obesity:0.452,hypertension:0.421,chd:0.061,stroke:0.038,asthma:0.089,depression:0.178},
+        asian:{diabetes:0.097,obesity:0.168,hypertension:0.389,chd:0.048,stroke:0.031,asthma:0.062,depression:0.147}},
+    mort:{black:{all:1240,chd:312,cancer:248,stroke:78,diabetes:58,maternal:68,infant:14.8,drug:52},
+          white:{all:892,chd:198,cancer:182,stroke:44,diabetes:28,maternal:16,infant:6.2,drug:38},
+          hispanic:{all:678,chd:148,cancer:128,stroke:38,diabetes:42,maternal:24,infant:5.1,drug:28},
+          asian:{all:498,chd:108,cancer:112,stroke:31,diabetes:18,maternal:13,infant:3.8,drug:8}},
+    env:{pm25:11.2,ozone:72,lead:81,superfund:68,traffic:78,airtox:58,ej:74},
+    comp:{social:78,env:74,access:62,outcomes:88} },
+
+  { fips:'36005', name:'Bronx County', state:'NY', pop:1472654, di:78, level:'critical',
+    dem:{white:0.10,black:0.30,hispanic:0.56,asian:0.04,aian:0.005},
+    sd:{poverty:0.279,income:38400,uninsured:0.068,food:0.232,unemployment:0.108,segregation:0.62,exercise:0.59,pcp:1420,housing:0.55},
+    ho:{black:{diabetes:0.151,obesity:0.478,hypertension:0.542,chd:0.098,stroke:0.058,asthma:0.168,depression:0.181},
+        hispanic:{diabetes:0.142,obesity:0.461,hypertension:0.438,chd:0.068,stroke:0.042,asthma:0.152,depression:0.172},
+        white:{diabetes:0.081,obesity:0.318,hypertension:0.398,chd:0.058,stroke:0.028,asthma:0.112,depression:0.198},
+        asian:{diabetes:0.112,obesity:0.181,hypertension:0.401,chd:0.051,stroke:0.034,asthma:0.078,depression:0.141}},
+    mort:{black:{all:1108,chd:282,cancer:218,stroke:68,diabetes:52,maternal:62,infant:12.4,drug:48},
+          hispanic:{all:712,chd:162,cancer:138,stroke:44,diabetes:48,maternal:28,infant:6.2,drug:32},
+          white:{all:812,chd:168,cancer:162,stroke:38,diabetes:22,maternal:14,infant:5.8,drug:42},
+          asian:{all:488,chd:102,cancer:108,stroke:28,diabetes:16,maternal:12,infant:3.6,drug:6}},
+    env:{pm25:9.8,ozone:68,lead:78,superfund:58,traffic:92,airtox:62,ej:78},
+    comp:{social:82,env:78,access:58,outcomes:76} },
+
+  { fips:'22071', name:'Orleans County', state:'LA', pop:383997, di:79, level:'critical',
+    dem:{white:0.33,black:0.59,hispanic:0.05,asian:0.03,aian:0.003},
+    sd:{poverty:0.248,income:42600,uninsured:0.112,food:0.192,unemployment:0.092,segregation:0.64,exercise:0.52,pcp:1620,housing:0.42},
+    ho:{black:{diabetes:0.158,obesity:0.482,hypertension:0.572,chd:0.112,stroke:0.068,asthma:0.148,depression:0.192},
+        white:{diabetes:0.092,obesity:0.348,hypertension:0.418,chd:0.068,stroke:0.038,asthma:0.102,depression:0.208}},
+    mort:{black:{all:1268,chd:328,cancer:252,stroke:84,diabetes:62,maternal:72,infant:16.2,drug:54},
+          white:{all:922,chd:212,cancer:192,stroke:48,diabetes:32,maternal:18,infant:7.2,drug:44}},
+    env:{pm25:10.4,ozone:66,lead:74,superfund:72,traffic:68,airtox:68,ej:72},
+    comp:{social:74,env:72,access:54,outcomes:84} },
+
+  { fips:'47157', name:'Shelby County', state:'TN', pop:936232, di:76, level:'critical',
+    dem:{white:0.44,black:0.47,hispanic:0.06,asian:0.025,aian:0.002},
+    sd:{poverty:0.188,income:51200,uninsured:0.118,food:0.168,unemployment:0.082,segregation:0.68,exercise:0.58,pcp:1580,housing:0.36},
+    ho:{black:{diabetes:0.168,obesity:0.498,hypertension:0.582,chd:0.118,stroke:0.072,asthma:0.142,depression:0.194},
+        white:{diabetes:0.098,obesity:0.362,hypertension:0.432,chd:0.072,stroke:0.040,asthma:0.094,depression:0.218}},
+    mort:{black:{all:1312,chd:348,cancer:268,stroke:88,diabetes:68,maternal:76,infant:17.4,drug:58},
+          white:{all:948,chd:222,cancer:202,stroke:52,diabetes:34,maternal:22,infant:7.8,drug:48}},
+    env:{pm25:9.6,ozone:62,lead:68,superfund:58,traffic:72,airtox:52,ej:66},
+    comp:{social:71,env:66,access:58,outcomes:82} },
+
+  { fips:'21189', name:'Owsley County', state:'KY', pop:4542, di:71, level:'high',
+    dem:{white:0.98,black:0.005,hispanic:0.008,asian:0.002,aian:0.002},
+    sd:{poverty:0.352,income:22800,uninsured:0.178,food:0.322,unemployment:0.148,segregation:0.12,exercise:0.08,pcp:4200,housing:0.28},
+    ho:{white:{diabetes:0.148,obesity:0.452,hypertension:0.498,chd:0.118,stroke:0.068,asthma:0.138,depression:0.318}},
+    mort:{white:{all:1148,chd:298,cancer:242,stroke:72,diabetes:58,maternal:38,infant:12.8,drug:102}},
+    env:{pm25:5.2,ozone:44,lead:48,superfund:22,traffic:8,airtox:14,ej:38},
+    comp:{social:88,env:28,access:94,outcomes:78} },
+
+  { fips:'54047', name:'McDowell County', state:'WV', pop:18386, di:74, level:'high',
+    dem:{white:0.92,black:0.07,hispanic:0.01,asian:0.003,aian:0.002},
+    sd:{poverty:0.322,income:24200,uninsured:0.148,food:0.288,unemployment:0.138,segregation:0.18,exercise:0.09,pcp:3800,housing:0.26},
+    ho:{white:{diabetes:0.138,obesity:0.442,hypertension:0.488,chd:0.112,stroke:0.062,asthma:0.128,depression:0.308},
+        black:{diabetes:0.178,obesity:0.512,hypertension:0.558,chd:0.148,stroke:0.088,asthma:0.162,depression:0.288}},
+    mort:{white:{all:1098,chd:278,cancer:228,stroke:68,diabetes:52,maternal:32,infant:11.8,drug:122},
+          black:{all:1342,chd:358,cancer:268,stroke:92,diabetes:78,maternal:82,infant:18.2,drug:108}},
+    env:{pm25:6.8,ozone:52,lead:58,superfund:38,traffic:12,airtox:22,ej:44},
+    comp:{social:86,env:34,access:92,outcomes:80} },
+
+  { fips:'06037', name:'Los Angeles County', state:'CA', pop:9829544, di:62, level:'high',
+    dem:{white:0.27,black:0.09,hispanic:0.48,asian:0.15,aian:0.003},
+    sd:{poverty:0.148,income:72700,uninsured:0.072,food:0.118,unemployment:0.082,segregation:0.52,exercise:0.74,pcp:1220,housing:0.52},
+    ho:{white:{diabetes:0.078,obesity:0.312,hypertension:0.382,chd:0.058,stroke:0.028,asthma:0.088,depression:0.188},
+        black:{diabetes:0.142,obesity:0.468,hypertension:0.532,chd:0.098,stroke:0.054,asthma:0.142,depression:0.172},
+        hispanic:{diabetes:0.138,obesity:0.448,hypertension:0.428,chd:0.062,stroke:0.036,asthma:0.092,depression:0.158},
+        asian:{diabetes:0.112,obesity:0.158,hypertension:0.362,chd:0.042,stroke:0.026,asthma:0.058,depression:0.138}},
+    mort:{white:{all:728,chd:158,cancer:158,stroke:36,diabetes:18,maternal:12,infant:4.2,drug:28},
+          black:{all:1028,chd:258,cancer:212,stroke:62,diabetes:42,maternal:58,infant:10.8,drug:38},
+          hispanic:{all:628,chd:142,cancer:118,stroke:38,diabetes:38,maternal:22,infant:4.8,drug:18},
+          asian:{all:448,chd:98,cancer:102,stroke:28,diabetes:14,maternal:11,infant:3.2,drug:6}},
+    env:{pm25:12.8,ozone:88,lead:62,superfund:72,traffic:94,airtox:82,ej:76},
+    comp:{social:56,env:78,access:42,outcomes:68} },
+
+  { fips:'17031', name:'Cook County', state:'IL', pop:5149999, di:64, level:'high',
+    dem:{white:0.44,black:0.24,hispanic:0.25,asian:0.07,aian:0.003},
+    sd:{poverty:0.142,income:66200,uninsured:0.082,food:0.128,unemployment:0.072,segregation:0.72,exercise:0.82,pcp:1080,housing:0.38},
+    ho:{white:{diabetes:0.082,obesity:0.322,hypertension:0.388,chd:0.062,stroke:0.030,asthma:0.092,depression:0.192},
+        black:{diabetes:0.148,obesity:0.478,hypertension:0.548,chd:0.108,stroke:0.062,asthma:0.148,depression:0.178},
+        hispanic:{diabetes:0.128,obesity:0.438,hypertension:0.418,chd:0.058,stroke:0.034,asthma:0.088,depression:0.152},
+        asian:{diabetes:0.108,obesity:0.162,hypertension:0.372,chd:0.044,stroke:0.028,asthma:0.062,depression:0.142}},
+    mort:{white:{all:748,chd:162,cancer:162,stroke:38,diabetes:20,maternal:12,infant:4.8,drug:32},
+          black:{all:1068,chd:278,cancer:228,stroke:68,diabetes:48,maternal:62,infant:13.8,drug:48},
+          hispanic:{all:648,chd:148,cancer:122,stroke:40,diabetes:40,maternal:22,infant:5.2,drug:22},
+          asian:{all:458,chd:102,cancer:108,stroke:30,diabetes:16,maternal:12,infant:3.4,drug:7}},
+    env:{pm25:10.8,ozone:78,lead:72,superfund:62,traffic:88,airtox:68,ej:68},
+    comp:{social:60,env:68,access:42,outcomes:72} },
+
+  { fips:'53033', name:'King County', state:'WA', pop:2269675, di:42, level:'medium',
+    dem:{white:0.58,black:0.07,hispanic:0.09,asian:0.18,aian:0.008},
+    sd:{poverty:0.082,income:102100,uninsured:0.048,food:0.078,unemployment:0.042,segregation:0.44,exercise:0.88,pcp:980,housing:0.42},
+    ho:{white:{diabetes:0.068,obesity:0.288,hypertension:0.352,chd:0.052,stroke:0.022,asthma:0.078,depression:0.178},
+        black:{diabetes:0.132,obesity:0.438,hypertension:0.498,chd:0.088,stroke:0.048,asthma:0.128,depression:0.162},
+        hispanic:{diabetes:0.118,obesity:0.412,hypertension:0.398,chd:0.052,stroke:0.028,asthma:0.078,depression:0.142},
+        asian:{diabetes:0.098,obesity:0.148,hypertension:0.342,chd:0.038,stroke:0.022,asthma:0.052,depression:0.128}},
+    mort:{white:{all:648,chd:138,cancer:142,stroke:32,diabetes:14,maternal:10,infant:3.8,drug:28},
+          black:{all:922,chd:232,cancer:198,stroke:56,diabetes:38,maternal:48,infant:10.4,drug:38},
+          hispanic:{all:582,chd:128,cancer:108,stroke:32,diabetes:32,maternal:18,infant:4.2,drug:14},
+          asian:{all:398,chd:88,cancer:94,stroke:24,diabetes:12,maternal:9,infant:2.8,drug:4}},
+    env:{pm25:7.8,ozone:52,lead:42,superfund:48,traffic:68,airtox:42,ej:42},
+    comp:{social:34,env:42,access:32,outcomes:54} },
+
+  { fips:'51107', name:'Loudoun County', state:'VA', pop:420959, di:18, level:'low',
+    dem:{white:0.57,black:0.08,hispanic:0.14,asian:0.20,aian:0.003},
+    sd:{poverty:0.038,income:148600,uninsured:0.038,food:0.042,unemployment:0.022,segregation:0.32,exercise:0.92,pcp:1020,housing:0.28},
+    ho:{white:{diabetes:0.062,obesity:0.268,hypertension:0.328,chd:0.044,stroke:0.018,asthma:0.062,depression:0.158},
+        black:{diabetes:0.112,obesity:0.398,hypertension:0.468,chd:0.078,stroke:0.038,asthma:0.102,depression:0.148},
+        hispanic:{diabetes:0.098,obesity:0.382,hypertension:0.368,chd:0.046,stroke:0.022,asthma:0.068,depression:0.128},
+        asian:{diabetes:0.088,obesity:0.132,hypertension:0.312,chd:0.032,stroke:0.016,asthma:0.044,depression:0.112}},
+    mort:{white:{all:558,chd:108,cancer:122,stroke:26,diabetes:10,maternal:8,infant:3.2,drug:14},
+          black:{all:782,chd:192,cancer:168,stroke:46,diabetes:28,maternal:38,infant:7.8,drug:22}},
+    env:{pm25:6.8,ozone:54,lead:22,superfund:18,traffic:42,airtox:22,ej:22},
+    comp:{social:12,env:22,access:14,outcomes:24} },
+
+  { fips:'06085', name:'Santa Clara County', state:'CA', pop:1927470, di:24, level:'low',
+    dem:{white:0.39,black:0.03,hispanic:0.25,asian:0.37,aian:0.003},
+    sd:{poverty:0.062,income:132800,uninsured:0.052,food:0.058,unemployment:0.028,segregation:0.38,exercise:0.88,pcp:980,housing:0.48},
+    ho:{white:{diabetes:0.064,obesity:0.268,hypertension:0.332,chd:0.046,stroke:0.018,asthma:0.068,depression:0.158},
+        black:{diabetes:0.118,obesity:0.412,hypertension:0.478,chd:0.082,stroke:0.042,asthma:0.112,depression:0.152},
+        hispanic:{diabetes:0.112,obesity:0.398,hypertension:0.378,chd:0.048,stroke:0.024,asthma:0.072,depression:0.132},
+        asian:{diabetes:0.102,obesity:0.138,hypertension:0.332,chd:0.036,stroke:0.018,asthma:0.048,depression:0.118}},
+    mort:{white:{all:568,chd:112,cancer:124,stroke:26,diabetes:10,maternal:8,infant:3.2,drug:16},
+          black:{all:798,chd:198,cancer:174,stroke:48,diabetes:28,maternal:36,infant:7.4,drug:24},
+          hispanic:{all:518,chd:118,cancer:96,stroke:28,diabetes:24,maternal:14,infant:3.8,drug:12},
+          asian:{all:382,chd:82,cancer:88,stroke:22,diabetes:12,maternal:9,infant:2.6,drug:4}},
+    env:{pm25:9.2,ozone:72,lead:32,superfund:48,traffic:68,airtox:48,ej:36},
+    comp:{social:18,env:36,access:14,outcomes:32} },
+];
+
+const TIME_SERIES = {
+  diabetes:[
+    {yr:2013,white:0.072,black:0.148,hispanic:0.128,asian:0.092,aian:0.192},
+    {yr:2014,white:0.073,black:0.150,hispanic:0.130,asian:0.093,aian:0.194},
+    {yr:2015,white:0.074,black:0.151,hispanic:0.131,asian:0.094,aian:0.196},
+    {yr:2016,white:0.074,black:0.152,hispanic:0.132,asian:0.095,aian:0.197},
+    {yr:2017,white:0.075,black:0.153,hispanic:0.133,asian:0.096,aian:0.198},
+    {yr:2018,white:0.075,black:0.154,hispanic:0.133,asian:0.096,aian:0.198},
+    {yr:2019,white:0.074,black:0.153,hispanic:0.132,asian:0.095,aian:0.196},
+    {yr:2020,white:0.075,black:0.155,hispanic:0.134,asian:0.096,aian:0.199},
+    {yr:2021,white:0.076,black:0.158,hispanic:0.136,asian:0.098,aian:0.202},
+    {yr:2022,white:0.076,black:0.158,hispanic:0.136,asian:0.098,aian:0.201},
+  ],
+  maternal:[
+    {yr:2013,white:18.2,black:57.1,hispanic:19.4,asian:12.8,aian:38.4},
+    {yr:2014,white:18.8,black:58.4,hispanic:19.8,asian:12.2,aian:39.2},
+    {yr:2015,white:19.2,black:60.2,hispanic:20.2,asian:12.4,aian:40.1},
+    {yr:2016,white:19.8,black:62.1,hispanic:20.8,asian:12.8,aian:41.2},
+    {yr:2017,white:20.2,black:64.2,hispanic:21.2,asian:13.2,aian:42.1},
+    {yr:2018,white:21.8,black:68.3,hispanic:22.4,asian:13.4,aian:44.8},
+    {yr:2019,white:23.4,black:72.6,hispanic:23.1,asian:13.8,aian:46.2},
+    {yr:2020,white:26.1,black:82.8,hispanic:25.2,asian:14.2,aian:52.4},
+    {yr:2021,white:26.6,black:69.9,hispanic:28.0,asian:14.1,aian:62.8},
+    {yr:2022,white:22.8,black:67.4,hispanic:26.2,asian:13.6,aian:56.2},
+  ],
+};
+
+const POLICIES = [
+  {state:'Alabama',abbr:'AL',expanded:false,expDate:null,maternal:true,equityOffice:false,funding:82,notes:'Limited Medicaid access; high maternal mortality.'},
+  {state:'Alaska',abbr:'AK',expanded:true,expDate:'Sep 2015',maternal:true,equityOffice:false,funding:198,notes:'Early expansion; significant AIAN population.'},
+  {state:'Arizona',abbr:'AZ',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:112,notes:'Early expansion; large AIAN and Hispanic populations.'},
+  {state:'California',abbr:'CA',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:228,notes:'Robust Medi-Cal; CalAIM transformation; equity framework.'},
+  {state:'Colorado',abbr:'CO',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:182,notes:'Strong public health infrastructure.'},
+  {state:'Florida',abbr:'FL',expanded:false,expDate:null,maternal:true,equityOffice:false,funding:78,notes:'No expansion; large uninsured Hispanic population.'},
+  {state:'Georgia',abbr:'GA',expanded:false,expDate:null,maternal:true,equityOffice:true,funding:92,notes:'No full expansion; high maternal mortality.'},
+  {state:'Illinois',abbr:'IL',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:162,notes:'Health equity strategic plan adopted.'},
+  {state:'Kentucky',abbr:'KY',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:false,funding:98,notes:'Dramatic coverage gains; rural access challenges.'},
+  {state:'Louisiana',abbr:'LA',expanded:true,expDate:'Jul 2016',maternal:true,equityOffice:true,funding:118,notes:'Extended Medicaid postpartum coverage.'},
+  {state:'Massachusetts',abbr:'MA',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:368,notes:'Near-universal coverage; strong equity programs.'},
+  {state:'Michigan',abbr:'MI',expanded:true,expDate:'Apr 2014',maternal:true,equityOffice:true,funding:148,notes:'Healthy Michigan Plan; health equity initiatives.'},
+  {state:'Mississippi',abbr:'MS',expanded:false,expDate:null,maternal:false,equityOffice:false,funding:68,notes:'No expansion; highest uninsured rate; worst outcomes.'},
+  {state:'New York',abbr:'NY',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:348,notes:'Extensive coverage; Medicaid DSRIP program.'},
+  {state:'South Dakota',abbr:'SD',expanded:true,expDate:'Jul 2023',maternal:false,equityOffice:false,funding:88,notes:'Very recent expansion; large AIAN population.'},
+  {state:'Tennessee',abbr:'TN',expanded:false,expDate:null,maternal:true,equityOffice:false,funding:86,notes:'No expansion; TennCare limited.'},
+  {state:'Texas',abbr:'TX',expanded:false,expDate:null,maternal:true,equityOffice:false,funding:68,notes:'No expansion; highest uninsured rate nationally.'},
+  {state:'Virginia',abbr:'VA',expanded:true,expDate:'Jan 2019',maternal:true,equityOffice:true,funding:168,notes:'Expansion reduced uninsured; equity programs.'},
+  {state:'Washington',abbr:'WA',expanded:true,expDate:'Jan 2014',maternal:true,equityOffice:true,funding:248,notes:'Strong coverage; Apple Health Medicaid.'},
+  {state:'West Virginia',abbr:'WV',expanded:true,expDate:'Jan 2014',maternal:false,equityOffice:false,funding:112,notes:'Expansion helped; opioid crisis major challenge.'},
+];
+
+const HEALTH_CENTERS = [
+  {name:'South Side Community Health (FQHC)',city:'Chicago',state:'IL',lat:41.8148,lng:-87.606,type:'FQHC',services:['Primary Care','Behavioral Health','Dental'],patients:18500,phone:'(312) 555-0101'},
+  {name:'Bronx Health REACH Community Center',city:'Bronx',state:'NY',lat:40.827,lng:-73.907,type:'FQHC',services:['Primary Care','Diabetes','Mental Health','Prenatal'],patients:22400,phone:'(718) 555-0202'},
+  {name:'Wayne County Community Health – SW Detroit',city:'Detroit',state:'MI',lat:42.315,lng:-83.110,type:'FQHC',services:['Primary Care','Dental','Behavioral Health','HIV Care'],patients:14800,phone:'(313) 555-0303'},
+  {name:'New Orleans Community Health Center',city:'New Orleans',state:'LA',lat:29.969,lng:-90.069,type:'FQHC',services:['Primary Care','Maternal Health','Mental Health'],patients:16200,phone:'(504) 555-0404'},
+  {name:'IHS Pine Ridge Service Unit',city:'Pine Ridge',state:'SD',lat:43.022,lng:-102.553,type:'FQHC',services:['Primary Care','Diabetes','Behavioral Health','Traditional Healing'],patients:8400,phone:'(605) 555-0505'},
+  {name:'Starr County Health System Clinic',city:'Rio Grande City',state:'TX',lat:26.379,lng:-98.820,type:'FQHC',services:['Primary Care','OB/GYN','Pediatrics','Dental'],patients:11200,phone:'(956) 555-0606'},
+  {name:'Philadelphia Community Health Alternatives',city:'Philadelphia',state:'PA',lat:39.948,lng:-75.160,type:'FQHC',services:['Primary Care','HIV/AIDS Care','Mental Health'],patients:9800,phone:'(215) 555-0707'},
+  {name:'LA County DHS – South Health Center',city:'Los Angeles',state:'CA',lat:33.942,lng:-118.291,type:'FQHC',services:['Primary Care','OB/GYN','Pediatrics','Dental','Mental Health'],patients:28400,phone:'(323) 555-0909'},
+  {name:'Sea Mar Community Health – South Seattle',city:'Seattle',state:'WA',lat:47.525,lng:-122.296,type:'FQHC',services:['Primary Care','Dental','Mental Health','Migrant Health'],patients:12800,phone:'(206) 555-1010'},
+  {name:'Navajo Area IHS – Fort Defiance',city:'Fort Defiance',state:'AZ',lat:35.743,lng:-109.074,type:'FQHC',services:['Primary Care','Diabetes','Dental','Traditional Medicine'],patients:14200,phone:'(928) 555-1111'},
+  {name:'Appalachian Regional Healthcare – Hazard',city:'Hazard',state:'KY',lat:37.249,lng:-83.193,type:'RHC',services:['Primary Care','Behavioral Health','Chronic Disease','Telehealth'],patients:6200,phone:'(606) 555-0808'},
+  {name:'Peoples Community Clinic – Austin',city:'Austin',state:'TX',lat:30.320,lng:-97.711,type:'FQHC',services:['Primary Care','Dental','Pharmacy','Diabetes'],patients:9600,phone:'(512) 555-1313'},
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+const S = {
+  page: 'dashboard',
+  outcome: 'diabetes',
+  refRace: 'white',
+  calcType: 'healthOutcome',
+  calcMortality: 'chd',
+  countyFilter: '',
+  sortField: 'di',
+  sortDir: -1,
+  rankFilter: 'all',
+  mapLoaded: false,
+  geojson: null,
+  leafletMap: null,
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────────────────────────────────────
+const pc = v => (v*100).toFixed(1)+'%';
+const num = v => v.toLocaleString();
+const dispColor = l => ({critical:'#f43f5e',high:'#fb923c',medium:'#f59e0b',low:'#22c55e'}[l]||'#64748b');
+const ratioCo = r => r>=2?'#f43f5e':r>=1.5?'#fb923c':r>=1.2?'#f59e0b':'#22c55e';
+
+function plotDefaults() {
+  return {
+    paper_bgcolor:'rgba(0,0,0,0)',
+    plot_bgcolor:'rgba(11,20,38,0.5)',
+    font:{family:'Inter,system-ui,sans-serif',size:11.5,color:'#64748b'},
+    xaxis:{gridcolor:'rgba(26,48,80,.6)',zeroline:false,linecolor:'rgba(26,48,80,.8)',tickfont:{color:'#64748b'}},
+    yaxis:{gridcolor:'rgba(26,48,80,.6)',zeroline:false,linecolor:'rgba(26,48,80,.8)',tickfont:{color:'#64748b'}},
+    legend:{bgcolor:'rgba(0,0,0,0)',font:{color:'#64748b',size:11}},
+  };
+}
+function plot(id,data,layout,config){
+  const el=document.getElementById(id);
+  if(!el)return;
+  Plotly.newPlot(el,data,{...plotDefaults(),...layout},{responsive:true,displaylogo:false,...(config||{})});
+}
+
+function ethicsBanner(){
+  return `<div class="ethics">
+    <strong>⚠ Ethical Use:</strong> Race is a <strong>social construct</strong>, not a biological determinant.
+    Disparities reflect <strong>structural inequities</strong> — historical discrimination, segregation, and unequal resource access.
+    Use this data to <strong>advance equity</strong>, not to stigmatize communities.
+  </div>`;
+}
+
+function statCard(title,val,sub,color='var(--teal)'){
+  return `<div class="stat-card">
+    <p style="font-size:10px;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.07em;margin:0 0 8px">${title}</p>
+    <p style="font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;color:${color};margin:0 0 5px;line-height:1">${val}</p>
+    ${sub?`<p style="font-size:11.5px;color:var(--tm);margin:0;line-height:1.5">${sub}</p>`:''}
+  </div>`;
+}
+
+function animateCounter(elId, target, decimals, suffix, duration){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  const d = decimals ?? 2, s = suffix ?? '×', dur = duration ?? 1100;
+  const t0 = performance.now();
+  (function tick(now){
+    const p = Math.min((now - t0) / dur, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = (target * ease).toFixed(d) + s;
+    if(p < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: DASHBOARD
+// ─────────────────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  document.getElementById('page-title').textContent='National Health Equity Dashboard';
+  document.getElementById('page-subtitle').textContent='Key racial and ethnic health disparities across the United States';
+  document.getElementById('content').innerHTML=`
+    ${ethicsBanner()}
+
+    <!-- Hero counters -->
+    <div style="background:linear-gradient(135deg,var(--s1),var(--s2));border:1px solid var(--bd);border-radius:16px;padding:28px 32px;margin-bottom:22px">
+      <p style="font-size:12px;font-weight:600;color:var(--teal);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Three numbers that define the crisis</p>
+      <p style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;color:#fff;margin-bottom:24px;line-height:1.4">The United States has a <span style="color:var(--teal)">health equity gap</span> that widens with every year of inaction.</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--bd);border-radius:12px;overflow:hidden">
+        ${[
+          {id:'c1',val:2.96,label:'Black/White maternal mortality ratio',sub:'Black women die in childbirth at nearly 3× the rate of White women',color:'#f43f5e'},
+          {id:'c2',val:2.64,label:'AIAN/White diabetes ratio',sub:'American Indian & Alaska Native adults bear 2.6× the diabetes burden',color:'#fb923c'},
+          {id:'c3',val:3.00,label:'Hispanic/White uninsured ratio',sub:'Hispanic adults are 3× more likely to lack health insurance',color:'#f59e0b'},
+        ].map(c=>`
+          <div style="background:var(--s1);padding:22px 20px">
+            <div id="${c.id}" style="font-family:'Space Grotesk',sans-serif;font-size:48px;font-weight:800;color:${c.color};line-height:1;margin-bottom:8px">0.00×</div>
+            <div style="font-size:12px;font-weight:600;color:#e2e8f0;margin-bottom:5px">${c.label}</div>
+            <div style="font-size:11px;color:var(--tm);line-height:1.5">${c.sub}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- County bar + Disparity panel -->
+    <div style="display:grid;grid-template-columns:1.7fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2>County Disparity Index — Sample Counties</h2>
+        <p>Composite health equity score · 0 = low disparity · 100 = critical</p>
+        <div id="chart-county-bar" style="height:380px"></div>
+      </div>
+      <div class="chart-box">
+        <h2>Major Disparities</h2>
+        <p>Rate ratios vs Non-Hispanic White baseline</p>
+        <div style="display:flex;flex-direction:column;gap:16px;margin-top:4px">
+          ${[
+            {m:'Uninsured Rate',g:'Hispanic/Latino',ratio:3.00},
+            {m:'Maternal Mortality',g:'Black/African Am.',ratio:2.96},
+            {m:'Diabetes Prevalence',g:'AIAN',ratio:2.64},
+            {m:'Infant Mortality',g:'Black/African Am.',ratio:2.35},
+            {m:'Heart Disease',g:'Black/African Am.',ratio:1.77},
+          ].map(d=>`
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <div>
+                  <div style="font-size:12.5px;font-weight:500;color:#e2e8f0">${d.m}</div>
+                  <div style="font-size:10.5px;color:var(--tm);margin-top:1px">${d.g}</div>
+                </div>
+                <span style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;color:${ratioCo(d.ratio)};flex-shrink:0;margin-left:10px">${d.ratio.toFixed(2)}×</span>
+              </div>
+              <div style="height:4px;background:var(--s2);border-radius:99px;overflow:hidden">
+                <div style="width:${Math.min(d.ratio/3*100,100)}%;height:100%;background:${ratioCo(d.ratio)};border-radius:99px;box-shadow:0 0 8px ${ratioCo(d.ratio)}66"></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- Time series -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="chart-box">
+        <h2>Diabetes Prevalence by Race (2013–2022)</h2>
+        <p>Age-adjusted % of adults with diagnosed diabetes — gap persists</p>
+        <div id="chart-diabetes-ts" style="height:260px"></div>
+      </div>
+      <div class="chart-box">
+        <h2>Maternal Mortality by Race (2013–2022)</h2>
+        <p>Deaths per 100,000 live births — Black/White gap widened through 2021</p>
+        <div id="chart-maternal-ts" style="height:260px"></div>
+      </div>
+    </div>
+  `;
+  initDashboardCharts();
+  // Fire counters after a short delay so DOM is ready
+  setTimeout(()=>{
+    animateCounter('c1',2.96,2,'×',1200);
+    animateCounter('c2',2.64,2,'×',1200);
+    animateCounter('c3',3.00,2,'×',1200);
+  },80);
+}
+
+function initDashboardCharts(){
+  // County bar
+  const sorted=[...COUNTIES].sort((a,b)=>b.di-a.di);
+  plot('chart-county-bar',[{
+    type:'bar',orientation:'h',
+    x:sorted.map(c=>c.di),
+    y:sorted.map(c=>`${c.name}, ${c.state}`),
+    marker:{color:sorted.map(c=>dispColor(c.level))},
+    text:sorted.map(c=>c.di.toString()),
+    textposition:'outside',
+  }],{
+    xaxis:{title:'Disparity Index (0–100)',range:[0,105]},
+    yaxis:{automargin:true,tickfont:{size:10}},
+    margin:{t:10,r:40,b:50,l:170},
+  });
+
+  // Time series
+  ['diabetes','maternal'].forEach((key,i)=>{
+    const ts=TIME_SERIES[key];
+    const yLabel=key==='diabetes'?'Prevalence (%)':'Rate per 100,000';
+    const isP=key==='diabetes';
+    plot(`chart-${key}-ts`,
+      RACES.map(r=>({
+        type:'scatter',mode:'lines+markers',name:RACE_LABELS[r],
+        x:ts.map(p=>p.yr),
+        y:ts.map(p=>isP?p[r]*100:p[r]),
+        line:{color:RACE_COLORS[r],width:2.5},
+        marker:{size:5},
+      })),{
+        xaxis:{title:'Year',tickformat:'d'},
+        yaxis:{title:yLabel,ticksuffix:isP?'%':''},
+        legend:{orientation:'h',y:-0.22,font:{size:10}},
+        margin:{t:10,r:10,b:80,l:60},
+      }
+    );
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: HEALTH OUTCOMES
+// ─────────────────────────────────────────────────────────────────────────────
+function renderHealth(){
+  document.getElementById('page-title').textContent='Health Outcomes Dashboard';
+  document.getElementById('page-subtitle').textContent='Disease burden, morbidity, and mortality disparities by race and ethnicity';
+  const outcomes=Object.keys(OUTCOME_LABELS);
+
+  document.getElementById('content').innerHTML=`
+    ${ethicsBanner()}
+    <div class="chart-box" style="margin-bottom:20px">
+      <p style="font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px">Select Health Outcome</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${outcomes.map(o=>`<button class="pill ${o===S.outcome?'pill-on':'pill-off'}" onclick="selectOutcome('${o}')">${OUTCOME_LABELS[o]}</button>`).join('')}
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">${OUTCOME_LABELS[S.outcome]} Prevalence by Race</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Average across sample counties (age-adjusted)</p>
+        <div id="chart-outcome-bar" style="height:300px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Diabetes Trend by Race (2013–2022)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">The gap has widened — AIAN burden now >2.6× White</p>
+        <div id="chart-outcome-ts" style="height:300px"></div>
+      </div>
+    </div>
+
+    <div class="chart-box" style="margin-bottom:20px">
+      <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Mortality Rates by Race and Cause (per 100,000)</h2>
+      <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Age-adjusted rates — average across sample counties</p>
+      <div id="chart-mortality-heatmap" style="height:300px"></div>
+    </div>
+
+    <div class="chart-box">
+      <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Disparity Rate Ratios — ${OUTCOME_LABELS[S.outcome]}</h2>
+      <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Rate ratio vs. Non-Hispanic White. Values above 1.0 = higher burden.</p>
+      <div style="overflow-x:auto">
+        <table id="disparity-table">
+          <thead><tr><th>Race/Ethnicity</th><th>Rate (%)</th><th>White Rate (%)</th><th>Absolute Disparity</th><th>Rate Ratio</th><th>Interpretation</th></tr></thead>
+          <tbody id="disparity-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  initHealthCharts();
+}
+
+function selectOutcome(o){S.outcome=o;renderHealth();}
+
+function initHealthCharts(){
+  // Compute avg by race for selected outcome
+  const avgs={};
+  RACES.forEach(r=>{
+    const vals=COUNTIES.flatMap(c=>c.ho[r]?.[S.outcome]!=null?[c.ho[r][S.outcome]]:[]);
+    avgs[r]=vals.length?vals.reduce((a,b)=>a+b)/vals.length:null;
+  });
+  const validRaces=RACES.filter(r=>avgs[r]!=null);
+  const whiteAvg=avgs.white||0;
+
+  plot('chart-outcome-bar',[{
+    type:'bar',
+    x:validRaces.map(r=>RACE_LABELS[r]),
+    y:validRaces.map(r=>avgs[r]*100),
+    marker:{color:validRaces.map(r=>RACE_COLORS[r])},
+    text:validRaces.map(r=>(avgs[r]*100).toFixed(1)+'%'),
+    textposition:'outside',
+  }],{
+    yaxis:{title:'Prevalence (%)',ticksuffix:'%'},
+    margin:{t:10,r:10,b:80,l:60},
+    showlegend:false,
+  });
+
+  const ts=TIME_SERIES.diabetes;
+  plot('chart-outcome-ts',
+    RACES.map(r=>({
+      type:'scatter',mode:'lines+markers',name:RACE_LABELS[r],
+      x:ts.map(p=>p.yr),y:ts.map(p=>p[r]*100),
+      line:{color:RACE_COLORS[r],width:2.5},marker:{size:5},
+    })),{
+      xaxis:{title:'Year',tickformat:'d'},
+      yaxis:{title:'Prevalence (%)',ticksuffix:'%'},
+      legend:{orientation:'h',y:-0.22,font:{size:10}},
+      margin:{t:10,r:10,b:80,l:60},
+    }
+  );
+
+  // Mortality heatmap
+  const mortKeys=['all','chd','cancer','stroke','diabetes','maternal','infant','drug'];
+  const mortLabels=mortKeys.map(k=>MORTALITY_LABELS[k]);
+  const heatZ=RACES.map(r=>mortKeys.map(k=>{
+    const vals=COUNTIES.flatMap(c=>c.mort[r]?.[k]!=null?[c.mort[r][k]]:[]);
+    return vals.length?vals.reduce((a,b)=>a+b)/vals.length:0;
+  }));
+  plot('chart-mortality-heatmap',[{
+    type:'heatmap',z:heatZ,
+    x:mortLabels,y:RACES.map(r=>RACE_LABELS[r]),
+    colorscale:'Reds',showscale:true,
+    hovertemplate:'<b>%{y}</b><br>%{x}: %{z:.1f}<extra></extra>',
+  }],{
+    xaxis:{tickangle:-20,automargin:true},
+    yaxis:{automargin:true},
+    margin:{t:10,r:80,b:80,l:200},
+  });
+
+  // Disparity table
+  const tbody=document.getElementById('disparity-tbody');
+  if(!tbody)return;
+  tbody.innerHTML=validRaces.filter(r=>r!=='white').map(r=>{
+    const rate=avgs[r]*100,ref=whiteAvg*100,ratio=whiteAvg>0?avgs[r]/whiteAvg:1,abs=rate-ref;
+    const lvl=ratio>1.5?'badge-high':ratio>1.1?'badge-medium':'badge-low';
+    const interp=ratio>1.5?'Significant disparity':ratio>1.1?'Moderate disparity':'Similar to reference';
+    return `<tr>
+      <td><span style="width:10px;height:10px;background:${RACE_COLORS[r]};border-radius:99px;display:inline-block;margin-right:8px"></span><b>${RACE_LABELS[r]}</b></td>
+      <td>${rate.toFixed(2)}%</td><td>${ref.toFixed(2)}%</td>
+      <td style="color:${abs>0?'#dc2626':'#16a34a'};font-weight:600">${abs>=0?'+':''}${abs.toFixed(2)}pp</td>
+      <td style="color:${ratioCo(ratio)};font-weight:700">${ratio.toFixed(2)}×</td>
+      <td><span class="badge ${lvl}">${interp}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: SOCIAL DETERMINANTS
+// ─────────────────────────────────────────────────────────────────────────────
+function renderSocial(){
+  document.getElementById('page-title').textContent='Social Determinants of Health';
+  document.getElementById('page-subtitle').textContent='How poverty, housing, education, and segregation drive health disparities';
+  document.getElementById('content').innerHTML=`
+    ${ethicsBanner()}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+      ${statCard('Avg Poverty Rate (sample)','18.4%','Across demo counties','#ef4444')}
+      ${statCard('Poverty–Disparity Correlation','r = 0.88','Strong link between poverty and health inequity','#1d4ed8')}
+      ${statCard('Segregation–Disparity Correlation','r = 0.62','More segregated = wider racial gaps','#7c3aed')}
+      ${statCard('Hispanic Uninsured Rate','18.6%','vs 6.2% Non-Hispanic White','#d97706')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Poverty Rate vs. Diabetes (Black residents)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Each point = one sample county. Higher poverty → higher diabetes burden.</p>
+        <div id="chart-sd-scatter" style="height:300px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Social Determinants: Critical vs. Low Disparity Counties</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Average values — critical disparity counties face far worse conditions</p>
+        <div id="chart-sd-compare" style="height:300px"></div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Residential Segregation vs. Black/White Diabetes Ratio</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">More segregated counties show wider racial health disparities</p>
+        <div id="chart-seg-scatter" style="height:280px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Median Household Income by County</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Large income differences across communities in demo dataset</p>
+        <div id="chart-income" style="height:280px"></div>
+      </div>
+    </div>
+  `;
+
+  // SD scatter
+  const hasBoth=COUNTIES.filter(c=>c.ho.black&&c.ho.white);
+  plot('chart-sd-scatter',[
+    {type:'scatter',mode:'markers',
+     x:hasBoth.map(c=>c.sd.poverty*100),
+     y:hasBoth.map(c=>c.ho.black.diabetes*100),
+     text:hasBoth.map(c=>`${c.name}, ${c.state}`),
+     marker:{color:RACE_COLORS.black,size:10,opacity:.8,line:{color:'#fff',width:1}},
+     hovertemplate:'<b>%{text}</b><br>Poverty: %{x:.1f}%<br>Black Diabetes: %{y:.1f}%<extra></extra>',
+    }
+  ],{xaxis:{title:'Poverty Rate (%)'},yaxis:{title:'Black Diabetes Prevalence (%)'},margin:{t:10,r:10,b:60,l:60}});
+
+  // Compare critical vs low
+  const critical=COUNTIES.filter(c=>c.level==='critical');
+  const low=COUNTIES.filter(c=>c.level==='low');
+  const sdKeys=['poverty','uninsured','food','unemployment','housing'];
+  const sdLab=['Poverty','Uninsured','Food Insecurity','Unemployment','Housing Burden'];
+  const avg=(cs,k)=>cs.reduce((s,c)=>s+c.sd[k]*100,0)/cs.length;
+  plot('chart-sd-compare',[
+    {type:'bar',name:'Critical Disparity',x:sdLab,y:sdKeys.map(k=>avg(critical,k)),marker:{color:'#ef4444'},text:sdKeys.map(k=>avg(critical,k).toFixed(1)+'%'),textposition:'outside'},
+    {type:'bar',name:'Low Disparity',x:sdLab,y:sdKeys.map(k=>avg(low,k)),marker:{color:'#22c55e'},text:sdKeys.map(k=>avg(low,k).toFixed(1)+'%'),textposition:'outside'},
+  ],{barmode:'group',yaxis:{title:'Rate (%)',ticksuffix:'%'},legend:{orientation:'h',y:-0.2},margin:{t:10,r:10,b:80,l:60}});
+
+  // Segregation scatter
+  plot('chart-seg-scatter',[{
+    type:'scatter',mode:'markers',
+    x:hasBoth.map(c=>c.sd.segregation),
+    y:hasBoth.map(c=>c.ho.white.diabetes>0?c.ho.black.diabetes/c.ho.white.diabetes:1),
+    text:hasBoth.map(c=>`${c.name}, ${c.state}`),
+    marker:{color:hasBoth.map(c=>c.di),colorscale:'Reds',size:10,showscale:true,colorbar:{title:{text:'Disparity Index'},thickness:12}},
+    hovertemplate:'<b>%{text}</b><br>Segregation: %{x:.2f}<br>B/W Diabetes Ratio: %{y:.2f}<extra></extra>',
+  }],{xaxis:{title:'Residential Segregation Index'},yaxis:{title:'Black/White Diabetes Rate Ratio'},margin:{t:10,r:90,b:60,l:60}});
+
+  // Income
+  const incSorted=[...COUNTIES].sort((a,b)=>a.sd.income-b.sd.income);
+  plot('chart-income',[{
+    type:'bar',orientation:'h',
+    x:incSorted.map(c=>c.sd.income),
+    y:incSorted.map(c=>`${c.name}, ${c.state}`),
+    marker:{color:incSorted.map(c=>c.sd.income),colorscale:'RdYlGn'},
+    text:incSorted.map(c=>'$'+(c.sd.income/1000).toFixed(0)+'k'),
+    textposition:'outside',
+  }],{xaxis:{title:'Median HH Income ($)',tickprefix:'$'},yaxis:{automargin:true,tickfont:{size:9}},margin:{t:10,r:50,b:50,l:155}});
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: ENVIRONMENTAL JUSTICE
+// ─────────────────────────────────────────────────────────────────────────────
+function renderEnvironment(){
+  document.getElementById('page-title').textContent='Environmental Justice Dashboard';
+  document.getElementById('page-subtitle').textContent='Pollution burden, environmental exposures, and community vulnerability';
+  document.getElementById('content').innerHTML=`
+    ${ethicsBanner()}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+      ${statCard('Avg EJ Score (sample)','57/100','Environmental Justice composite','#d97706')}
+      ${statCard('High EJ-Burden Counties','7','EJ Score >65 in demo set','#ef4444')}
+      ${statCard('Avg PM2.5','8.6 µg/m³','Higher in minority communities','#7c3aed')}
+      ${statCard('EJ–Disparity Correlation','r = 0.74','Environmental burden tracks health inequity','#1d4ed8')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Minority Population % vs. EJ Score</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Communities of color face higher environmental burdens</p>
+        <div id="chart-ej-scatter" style="height:300px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">EJ Score vs. Disparity Index</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Environmental burden strongly predicts overall health disparity</p>
+        <div id="chart-ej-disparity" style="height:300px"></div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Environmental Justice Score by County</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Higher score = greater environmental justice concern</p>
+        <div id="chart-ej-bar" style="height:380px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">PM2.5 Exposure by Disparity Level</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Critical disparity counties have higher air pollution exposure</p>
+        <div id="chart-pm25" style="height:380px"></div>
+      </div>
+    </div>
+  `;
+
+  const minPct=COUNTIES.map(c=>Object.entries(c.dem).filter(([k])=>k!=='white').reduce((s,[,v])=>s+v,0)*100);
+
+  plot('chart-ej-scatter',[{
+    type:'scatter',mode:'markers',
+    x:minPct,
+    y:COUNTIES.map(c=>c.env.ej),
+    text:COUNTIES.map(c=>`${c.name}, ${c.state}`),
+    marker:{color:COUNTIES.map(c=>c.env.pm25),colorscale:'YlOrRd',size:12,showscale:true,
+            colorbar:{title:{text:'PM2.5'},thickness:12},line:{color:'#fff',width:1}},
+    hovertemplate:'<b>%{text}</b><br>Minority: %{x:.0f}%<br>EJ Score: %{y:.0f}<extra></extra>',
+  }],{xaxis:{title:'Minority Population (%)'},yaxis:{title:'EJ Score (0–100)'},margin:{t:10,r:90,b:60,l:60}});
+
+  plot('chart-ej-disparity',[{
+    type:'scatter',mode:'markers+text',
+    x:COUNTIES.map(c=>c.env.ej),
+    y:COUNTIES.map(c=>c.di),
+    text:COUNTIES.map(c=>c.state),
+    textposition:'top center',
+    marker:{color:minPct,colorscale:'Purples',size:11,showscale:true,colorbar:{title:{text:'Minority %'},thickness:12}},
+    hovertemplate:'<b>%{text}</b><br>EJ Score: %{x}<br>Disparity Index: %{y}<extra></extra>',
+  }],{xaxis:{title:'EJ Score (0–100)'},yaxis:{title:'County Disparity Index (0–100)'},margin:{t:10,r:90,b:60,l:60}});
+
+  const ejSorted=[...COUNTIES].sort((a,b)=>b.env.ej-a.env.ej);
+  plot('chart-ej-bar',[{
+    type:'bar',orientation:'h',
+    x:ejSorted.map(c=>c.env.ej),
+    y:ejSorted.map(c=>`${c.name}, ${c.state}`),
+    marker:{color:ejSorted.map(c=>c.env.ej),colorscale:'YlOrRd'},
+    text:ejSorted.map(c=>c.env.ej.toString()),
+    textposition:'outside',
+  }],{xaxis:{title:'EJ Score (0–100)',range:[0,88]},yaxis:{automargin:true,tickfont:{size:10}},margin:{t:10,r:40,b:50,l:155}});
+
+  const levels=['critical','high','medium','low'];
+  plot('chart-pm25',
+    levels.map(lv=>({
+      type:'box',name:lv.charAt(0).toUpperCase()+lv.slice(1)+' Disparity',
+      y:COUNTIES.filter(c=>c.level===lv).map(c=>c.env.pm25),
+      marker:{color:dispColor(lv)},
+    })),{
+      yaxis:{title:'PM2.5 Annual Mean (µg/m³)'},
+      showlegend:false,
+      margin:{t:10,r:10,b:60,l:70},
+    }
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: POLICY EXPLORER
+// ─────────────────────────────────────────────────────────────────────────────
+function renderPolicy(){
+  document.getElementById('page-title').textContent='Policy Explorer';
+  document.getElementById('page-subtitle').textContent='Medicaid expansion, health equity legislation, and public health investments';
+  const exp=POLICIES.filter(p=>p.expanded).length;
+  const noExp=POLICIES.filter(p=>!p.expanded).length;
+  const avgFundExp=POLICIES.filter(p=>p.expanded).reduce((s,p)=>s+p.funding,0)/exp;
+  const avgFundNo=POLICIES.filter(p=>!p.expanded).reduce((s,p)=>s+p.funding,0)/noExp;
+
+  document.getElementById('content').innerHTML=`
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+      ${statCard('States with Medicaid Expansion',`${exp}/${POLICIES.length}`,'Expansion dramatically reduces uninsured rates','#0d9488')}
+      ${statCard('States without Expansion',noExp.toString(),'Concentrated in the South','#ef4444')}
+      ${statCard('Avg Funding (Expanded States)','$'+Math.round(avgFundExp)+'/cap.','Per-capita public health spending','#1d4ed8')}
+      ${statCard('Avg Funding (Non-Expanded)','$'+Math.round(avgFundNo)+'/cap.','Lower investment in non-expansion states','#d97706')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box" style="display:flex;flex-direction:column;align-items:center">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px;align-self:start">Medicaid Expansion Status</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px;align-self:start">Sample of ${POLICIES.length} states</p>
+        <div id="chart-policy-pie" style="height:280px;width:100%"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Per-Capita Public Health Funding (Top 12)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Teal = expanded; Red = not expanded</p>
+        <div id="chart-policy-funding" style="height:280px"></div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <h2 style="font-size:15px;font-weight:600;margin:0 0 16px">State Policy Overview</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>State</th><th>Medicaid Expansion</th><th>Expansion Date</th><th>Maternal Program</th><th>Health Equity Office</th><th>PH Funding ($/cap.)</th><th>Notes</th></tr></thead>
+          <tbody>
+            ${POLICIES.map(p=>`<tr>
+              <td><b>${p.state}</b> <span style="color:#94a3b8;font-size:11px">${p.abbr}</span></td>
+              <td>${p.expanded?'<span style="color:#0d9488;font-weight:600">✓ Expanded</span>':'<span style="color:#ef4444;font-weight:600">✗ Not expanded</span>'}</td>
+              <td style="font-size:12px;color:#64748b">${p.expDate||'—'}</td>
+              <td>${p.maternal?'<span style="color:#0d9488">✓</span>':'<span style="color:#cbd5e1">—</span>'}</td>
+              <td>${p.equityOffice?'<span style="color:#0d9488">✓</span>':'<span style="color:#cbd5e1">—</span>'}</td>
+              <td style="font-family:monospace;font-weight:600;color:#1d4ed8">$${p.funding}</td>
+              <td style="font-size:11px;color:#64748b;max-width:220px">${p.notes}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  plot('chart-policy-pie',[{
+    type:'pie',
+    labels:['Medicaid Expanded','Not Expanded'],
+    values:[exp,noExp],
+    marker:{colors:['#0d9488','#ef4444']},
+    hole:0.45,
+    textinfo:'label+percent',
+    hovertemplate:'%{label}: %{value} states<extra></extra>',
+  }],{
+    margin:{t:10,r:10,b:40,l:10},
+    legend:{orientation:'h',x:.2,y:-.05},
+    annotations:[{x:.5,y:.5,xref:'paper',yref:'paper',text:`${exp}/${POLICIES.length}`,showarrow:false,font:{size:20,color:'#0f172a'}}],
+  },{displayModeBar:false});
+
+  const fundSorted=[...POLICIES].sort((a,b)=>b.funding-a.funding).slice(0,12);
+  plot('chart-policy-funding',[{
+    type:'bar',orientation:'h',
+    x:fundSorted.map(p=>p.funding),
+    y:fundSorted.map(p=>p.abbr),
+    marker:{color:fundSorted.map(p=>p.expanded?'#0d9488':'#ef4444')},
+    text:fundSorted.map(p=>'$'+p.funding),
+    textposition:'outside',
+  }],{xaxis:{title:'Per-capita funding ($)',tickprefix:'$'},yaxis:{automargin:true},margin:{t:10,r:50,b:60,l:50}});
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: RESOURCE FINDER
+// ─────────────────────────────────────────────────────────────────────────────
+function renderResources(){
+  document.getElementById('page-title').textContent='Community Resource Finder';
+  document.getElementById('page-subtitle').textContent='Federally Qualified Health Centers, Rural Health Clinics, and community health programs';
+  document.getElementById('content').innerHTML=`
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+      ${statCard('Total Centers (demo)',HEALTH_CENTERS.length.toString(),'Representative sample','#0d9488')}
+      ${statCard('FQHCs',HEALTH_CENTERS.filter(h=>h.type==='FQHC').length.toString(),'Federally Qualified Health Centers','#1d4ed8')}
+      ${statCard('Total Annual Patients',num(HEALTH_CENTERS.reduce((s,h)=>s+h.patients,0)),'Across all demo centers','#d97706')}
+      ${statCard('States Covered',new Set(HEALTH_CENTERS.map(h=>h.state)).size.toString(),'States represented in demo','#7c3aed')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box" style="padding:0;overflow:hidden">
+        <div id="resource-map" style="height:420px;border-radius:12px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 12px">Health Centers Directory</h2>
+        <div style="overflow-y:auto;max-height:380px">
+          ${HEALTH_CENTERS.map(h=>`
+            <div style="border-bottom:1px solid #f1f5f9;padding:10px 0" onclick="zoomCenter(${h.lat},${h.lng})" style="cursor:pointer">
+              <div style="font-weight:600;font-size:13px;color:#1d4ed8;cursor:pointer">${h.name}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px">${h.city}, ${h.state} · <span style="background:#e0f2fe;color:#0369a1;border-radius:4px;padding:1px 6px;font-size:11px">${h.type}</span></div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:4px">${h.services.slice(0,3).join(' · ')}${h.services.length>3?' +more':''}</div>
+              <div style="font-size:11px;color:#94a3b8">${h.phone} · ${num(h.patients)} patients/yr</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  setTimeout(()=>{
+    if(S.leafletMap){S.leafletMap.remove();S.leafletMap=null;}
+    const map=L.map('resource-map',{zoomControl:true}).setView([39.8,-98.6],4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+    HEALTH_CENTERS.forEach(h=>{
+      const icon=L.divIcon({
+        className:'',
+        html:`<div style="width:14px;height:14px;background:#0d9488;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.3)"></div>`,
+        iconSize:[14,14],iconAnchor:[7,7],
+      });
+      L.marker([h.lat,h.lng],{icon}).addTo(map)
+        .bindPopup(`<b>${h.name}</b><br><small>${h.city}, ${h.state}</small><br><small>${h.type} · ${num(h.patients)} patients/yr</small><br><small>${h.phone}</small>`);
+    });
+    S.leafletMap=map;
+    window._resourceMap=map;
+  },100);
+}
+window.zoomCenter=(lat,lng)=>{if(window._resourceMap)window._resourceMap.setView([lat,lng],10);}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: DISPARITY CALCULATOR
+// ─────────────────────────────────────────────────────────────────────────────
+function renderCalculator(){
+  document.getElementById('page-title').textContent='Health Disparity Calculator';
+  document.getElementById('page-subtitle').textContent='Calculate absolute and relative disparities, rate ratios, and excess burden';
+  document.getElementById('content').innerHTML=`
+    <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:16px;margin-bottom:20px;font-size:13px;color:#0f766e">
+      <b>Ethical Use:</b> Race is a social construct, not a biological determinant. Rate differences reflect structural inequities. Use this tool to support policy change and resource allocation.
+    </div>
+
+    <div class="chart-box" style="margin-bottom:20px">
+      <h2 style="font-size:15px;font-weight:600;margin:0 0 16px">Calculator Settings</h2>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+        <div>
+          <label style="font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Metric Type</label>
+          <select id="calc-type" style="width:100%" onchange="updateCalcType(this.value)">
+            <option value="healthOutcome">Health Outcome (Prevalence)</option>
+            <option value="mortality">Mortality Rate</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Outcome</label>
+          <select id="calc-outcome" style="width:100%" onchange="S.outcome=this.value;refreshCalcCharts()">
+            ${Object.entries(OUTCOME_LABELS).map(([k,v])=>`<option value="${k}"${k===S.outcome?' selected':''}>${v}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Reference Group</label>
+          <select id="calc-ref" style="width:100%" onchange="S.refRace=this.value;refreshCalcCharts()">
+            ${RACES.map(r=>`<option value="${r}"${r===S.refRace?' selected':''}>${RACE_LABELS[r]}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Geography</label>
+          <select id="calc-geo" style="width:100%" onchange="refreshCalcCharts()">
+            <option value="all">National Average (all counties)</option>
+            ${COUNTIES.sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.fips}">${c.name}, ${c.state}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:linear-gradient(to right,#172554,#1e40af);border-radius:12px;padding:20px;margin-bottom:20px;color:#fff;display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-size:12px;color:#93c5fd;margin-bottom:4px">Analyzing</div>
+        <div id="calc-title" style="font-size:22px;font-weight:700">${OUTCOME_LABELS[S.outcome]}</div>
+        <div id="calc-ref-label" style="font-size:13px;color:#93c5fd;margin-top:4px">Reference: ${RACE_LABELS[S.refRace]}</div>
+      </div>
+      <button onclick="exportCalcCSV()" style="background:#fff;color:#1e40af;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer">⬇ Export CSV</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px" id="calc-chart1-title">Prevalence Rate by Race</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Absolute rates across racial/ethnic groups</p>
+        <div id="chart-calc-bar" style="height:280px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Rate Ratio vs. ${RACE_LABELS[S.refRace]}</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Values above 1.0 = higher burden; dashed line at 1.0 = reference</p>
+        <div id="chart-calc-ratio" style="height:280px"></div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <h2 style="font-size:15px;font-weight:600;margin:0 0 12px">Disparity Results Table</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Race/Ethnicity</th><th>Rate</th><th>Reference Rate</th><th>Absolute Disparity</th><th>Rate Ratio</th><th>Interpretation</th></tr></thead>
+          <tbody id="calc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  refreshCalcCharts();
+}
+
+function updateCalcType(val){S.calcType=val;refreshCalcCharts();}
+
+function getCalcAvgs(){
+  const geo=document.getElementById('calc-geo')?.value||'all';
+  const counties=geo==='all'?COUNTIES:COUNTIES.filter(c=>c.fips===geo);
+  const isM=S.calcType==='mortality';
+  const key=isM?S.calcMortality:S.outcome;
+  const avgs={};
+  RACES.forEach(r=>{
+    const src=isM?'mort':'ho';
+    const vals=counties.flatMap(c=>c[src][r]?.[key]!=null?[c[src][r][key]]:[]);
+    avgs[r]=vals.length?vals.reduce((a,b)=>a+b)/vals.length:null;
+  });
+  return avgs;
+}
+
+function refreshCalcCharts(){
+  const avgs=getCalcAvgs();
+  const isM=S.calcType==='mortality';
+  const scale=isM?1:100;
+  const unit=isM?' per 100k':'%';
+  const validRaces=RACES.filter(r=>avgs[r]!=null);
+  const refVal=(avgs[S.refRace]||0)*scale;
+  const label=isM?MORTALITY_LABELS[S.calcMortality]:OUTCOME_LABELS[S.outcome];
+
+  document.getElementById('calc-title').textContent=label;
+  document.getElementById('calc-ref-label').textContent=`Reference: ${RACE_LABELS[S.refRace]} · Rate: ${refVal.toFixed(2)}${unit}`;
+
+  plot('chart-calc-bar',[{
+    type:'bar',
+    x:validRaces.map(r=>RACE_LABELS[r]),
+    y:validRaces.map(r=>(avgs[r]||0)*scale),
+    marker:{color:validRaces.map(r=>RACE_COLORS[r])},
+    text:validRaces.map(r=>((avgs[r]||0)*scale).toFixed(1)+unit),
+    textposition:'outside',
+  }],{
+    yaxis:{title:`Rate (${unit.trim()})`},
+    margin:{t:10,r:10,b:80,l:70},
+    shapes:[{type:'line',x0:-.5,x1:validRaces.length-.5,y0:refVal,y1:refVal,line:{color:'#64748b',width:1.5,dash:'dash'}}],
+    showlegend:false,
+  });
+
+  const nonRef=validRaces.filter(r=>r!==S.refRace);
+  plot('chart-calc-ratio',[{
+    type:'bar',
+    x:nonRef.map(r=>RACE_LABELS[r]),
+    y:nonRef.map(r=>refVal>0?(avgs[r]||0)*scale/refVal:1),
+    marker:{color:nonRef.map(r=>ratioCo(refVal>0?(avgs[r]||0)*scale/refVal:1))},
+    text:nonRef.map(r=>(refVal>0?(avgs[r]||0)*scale/refVal:1).toFixed(2)+'×'),
+    textposition:'outside',
+  }],{
+    yaxis:{title:'Rate Ratio'},
+    margin:{t:10,r:10,b:80,l:60},
+    shapes:[{type:'line',x0:-.5,x1:nonRef.length-.5,y0:1,y1:1,line:{color:'#64748b',width:2,dash:'dash'}}],
+    showlegend:false,
+  });
+
+  const tbody=document.getElementById('calc-tbody');
+  if(tbody){
+    tbody.innerHTML=validRaces.map(r=>{
+      const rate=(avgs[r]||0)*scale;
+      const ratio=refVal>0?rate/refVal:1;
+      const isRef=r===S.refRace;
+      const abs=rate-refVal;
+      return `<tr ${isRef?'style="background:#eff6ff"':''}>
+        <td><span style="width:10px;height:10px;background:${RACE_COLORS[r]};border-radius:99px;display:inline-block;margin-right:8px"></span><b>${RACE_LABELS[r]}</b>${isRef?' <span style="background:#dbeafe;color:#1e40af;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:600">Reference</span>':''}</td>
+        <td style="font-family:monospace;font-weight:600">${rate.toFixed(2)}${unit}</td>
+        <td style="font-family:monospace;color:#64748b">${refVal.toFixed(2)}${unit}</td>
+        <td style="font-family:monospace;font-weight:600;color:${abs>0?'#dc2626':'#16a34a'}">${isRef?'—':(abs>=0?'+':'')+abs.toFixed(2)+unit}</td>
+        <td style="font-family:monospace;font-weight:700;color:${isRef?'#64748b':ratioCo(ratio)}">${isRef?'1.00×':ratio.toFixed(2)+'×'}</td>
+        <td>${isRef?'<span style="color:#94a3b8">Reference</span>':ratio>1.5?'<span class="badge badge-high">Significant disparity</span>':ratio>1.1?'<span class="badge badge-medium">Moderate disparity</span>':ratio<0.9?'<span class="badge badge-low">Lower than reference</span>':'<span class="badge" style="background:#f1f5f9;color:#64748b">Similar</span>'}</td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+function exportCalcCSV(){
+  const avgs=getCalcAvgs();
+  const isM=S.calcType==='mortality';
+  const scale=isM?1:100;
+  const unit=isM?' per 100k':'%';
+  const refVal=(avgs[S.refRace]||0)*scale;
+  let csv='Race/Ethnicity,Rate,Reference Rate,Absolute Disparity,Rate Ratio\n';
+  RACES.filter(r=>avgs[r]!=null).forEach(r=>{
+    const rate=(avgs[r]||0)*scale;
+    const ratio=refVal>0?rate/refVal:1;
+    csv+=`${RACE_LABELS[r]},${rate.toFixed(2)}${unit},${refVal.toFixed(2)}${unit},${(rate-refVal).toFixed(2)}${unit},${ratio.toFixed(2)}x\n`;
+  });
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='disparity-report.csv';
+  a.click();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PAGE: COUNTY RANKINGS
+// ─────────────────────────────────────────────────────────────────────────────
+function renderRankings(){
+  document.getElementById('page-title').textContent='County Health Equity Rankings';
+  document.getElementById('page-subtitle').textContent='Composite Disparity Index — identify counties with the greatest and least inequity';
+
+  const levels={critical:0,high:0,medium:0,low:0};
+  COUNTIES.forEach(c=>levels[c.level]++);
+
+  document.getElementById('content').innerHTML=`
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
+      ${statCard('Critical Disparity',levels.critical.toString(),'Score ≥ 75/100','#7f1d1d')}
+      ${statCard('High Disparity',levels.high.toString(),'Score 55–74/100','#ef4444')}
+      ${statCard('Medium Disparity',levels.medium.toString(),'Score 30–54/100','#d97706')}
+      ${statCard('Low Disparity',levels.low.toString(),'Score < 30/100','#16a34a')}
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Disparity Index Components — Top 8 Counties</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 12px">Stacked domain contributions</p>
+        <div id="chart-rank-stacked" style="height:300px"></div>
+      </div>
+      <div class="chart-box">
+        <h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Index Methodology</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 16px">Four equal-weight domains, z-scored and scaled to 0–100</p>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          ${[
+            {name:'Social Determinants (25%)',desc:'Poverty, uninsured rate, food insecurity, segregation, housing burden',color:'#3b82f6'},
+            {name:'Environmental Burden (25%)',desc:'PM2.5, ozone, lead paint, Superfund proximity, air toxics',color:'#f59e0b'},
+            {name:'Healthcare Access (25%)',desc:'Primary care ratio, HPSA status, FQHC presence, hospital beds',color:'#8b5cf6'},
+            {name:'Health Outcomes (25%)',desc:'Racial rate ratios for diabetes, CHD, maternal mortality vs White baseline',color:'#ef4444'},
+          ].map(d=>`
+            <div style="display:flex;gap:12px;align-items:start">
+              <div style="width:14px;height:14px;border-radius:3px;background:${d.color};flex-shrink:0;margin-top:2px"></div>
+              <div><div style="font-weight:600;font-size:13px">${d.name}</div><div style="font-size:12px;color:#64748b;margin-top:2px">${d.desc}</div></div>
+            </div>
+          `).join('')}
+        </div>
+        <p style="font-size:11px;color:#94a3b8;margin:16px 0 0">Final index = mean of four domain scores, scaled 0–100. Higher = greater inequity. Follows RWJF County Health Rankings and CDC SVI methodology.</p>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <h2 style="font-size:15px;font-weight:600;margin:0">All Counties — Sortable Rankings</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${['all','critical','high','medium','low'].map(l=>`
+            <button class="pill ${l===S.rankFilter?'pill-on':'pill-off'}" onclick="setRankFilter('${l}')">${l==='all'?'All':l.charAt(0).toUpperCase()+l.slice(1)}</button>
+          `).join('')}
+          <button onclick="exportRankingsCSV()" class="pill pill-off">⬇ Export CSV</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="rankings-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>County</th>
+              <th>State</th>
+              <th style="cursor:pointer" onclick="rankSort('di')">Disparity Index ↕</th>
+              <th>Level</th>
+              <th style="cursor:pointer" onclick="rankSort('poverty')">Poverty ↕</th>
+              <th style="cursor:pointer" onclick="rankSort('uninsured')">Uninsured ↕</th>
+              <th style="cursor:pointer" onclick="rankSort('ej')">EJ Score ↕</th>
+              <th style="cursor:pointer" onclick="rankSort('pop')">Population ↕</th>
+            </tr>
+          </thead>
+          <tbody id="rankings-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  initRankingsPage();
+}
+
+function initRankingsPage(){
+  // Stacked bar
+  const top8=[...COUNTIES].sort((a,b)=>b.di-a.di).slice(0,8);
+  const comps=[
+    {name:'Social',key:'social',color:'#3b82f6'},
+    {name:'Environment',key:'env',color:'#f59e0b'},
+    {name:'Access',key:'access',color:'#8b5cf6'},
+    {name:'Outcomes',key:'outcomes',color:'#ef4444'},
+  ];
+  plot('chart-rank-stacked',
+    comps.map(c=>({
+      type:'bar',name:c.name,
+      x:top8.map(co=>`${co.name}, ${co.state}`),
+      y:top8.map(co=>co.comp[c.key]/4),
+      marker:{color:c.color},
+    })),{
+      barmode:'stack',
+      xaxis:{tickangle:-25,automargin:true,tickfont:{size:10}},
+      yaxis:{title:'Score'},
+      legend:{orientation:'h',y:-.2},
+      margin:{t:10,r:10,b:100,l:60},
+    }
+  );
+  renderRankingsTable();
+}
+
+function rankSort(field){
+  if(S.sortField===field)S.sortDir*=-1;
+  else{S.sortField=field;S.sortDir=-1;}
+  renderRankingsTable();
+}
+
+function setRankFilter(l){S.rankFilter=l;renderRankingsTable();}
+
+function renderRankingsTable(){
+  let data=[...COUNTIES];
+  if(S.rankFilter!=='all')data=data.filter(c=>c.level===S.rankFilter);
+  data.sort((a,b)=>{
+    const map={di:'di',poverty:'sd.poverty',uninsured:'sd.uninsured',ej:'env.ej',pop:'pop'};
+    const getV=(c,field)=>{
+      if(field==='di')return c.di;
+      if(field==='poverty')return c.sd.poverty;
+      if(field==='uninsured')return c.sd.uninsured;
+      if(field==='ej')return c.env.ej;
+      if(field==='pop')return c.pop;
+      return 0;
+    };
+    return S.sortDir*(getV(b,S.sortField)-getV(a,S.sortField));
+  });
+  const tbody=document.getElementById('rankings-tbody');
+  if(!tbody)return;
+  tbody.innerHTML=data.map((c,i)=>`
+    <tr>
+      <td style="color:#94a3b8;font-family:monospace;font-size:11px">${i+1}</td>
+      <td><b>${c.name}</b> <span style="font-family:monospace;font-size:10px;color:#94a3b8">${c.fips}</span></td>
+      <td style="font-family:monospace;color:#64748b">${c.state}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="flex:1;height:6px;background:#f1f5f9;border-radius:99px;overflow:hidden;width:50px">
+            <div style="width:${c.di}%;height:100%;background:${dispColor(c.level)};border-radius:99px"></div>
+          </div>
+          <b style="font-family:monospace;font-size:13px;color:${dispColor(c.level)}">${c.di}</b>
+        </div>
+      </td>
+      <td><span class="badge badge-${c.level}">${c.level}</span></td>
+      <td style="font-family:monospace">${(c.sd.poverty*100).toFixed(1)}%</td>
+      <td style="font-family:monospace">${(c.sd.uninsured*100).toFixed(1)}%</td>
+      <td style="font-family:monospace">${c.env.ej}</td>
+      <td style="font-family:monospace">${num(c.pop)}</td>
+    </tr>
+  `).join('');
+}
+
+function exportRankingsCSV(){
+  let csv='Rank,FIPS,County,State,Disparity Index,Level,Poverty Rate,Uninsured Rate,EJ Score,Population\n';
+  let data=[...COUNTIES];
+  if(S.rankFilter!=='all')data=data.filter(c=>c.level===S.rankFilter);
+  data.sort((a,b)=>b.di-a.di);
+  data.forEach((c,i)=>{
+    csv+=`${i+1},${c.fips},"${c.name}",${c.state},${c.di},${c.level},${(c.sd.poverty*100).toFixed(1)}%,${(c.sd.uninsured*100).toFixed(1)}%,${c.env.ej},${c.pop}\n`;
+  });
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='county-health-equity-rankings.csv';
+  a.click();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUTER
+// ─────────────────────────────────────────────────────────────────────────────
+const PAGES = {
+  dashboard: renderDashboard,
+  health:    renderHealth,
+  social:    renderSocial,
+  environment: renderEnvironment,
+  policy:    renderPolicy,
+  resources: renderResources,
+  calculator:renderCalculator,
+  rankings:  renderRankings,
+};
+
+function navigate(page){
+  event?.preventDefault();
+  // Destroy leaflet map if leaving resources page
+  if(S.page==='resources'&&page!=='resources'&&S.leafletMap){
+    S.leafletMap.remove();S.leafletMap=null;
+  }
+  S.page=page;
+
+  // Update nav
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.classList.toggle('active',el.id===`nav-${page}`);
+  });
+
+  // Render
+  document.getElementById('content').innerHTML='<div class="fade-in" style="display:flex;align-items:center;justify-content:center;height:200px;color:#94a3b8;font-size:13px"><div class="spin"></div> Loading…</div>';
+
+  requestAnimationFrame(()=>{
+    if(PAGES[page])PAGES[page]();
+    document.getElementById('content').classList.add('fade-in');
+  });
+}
+
+// Handle back/forward and initial hash
+window.addEventListener('hashchange',()=>{
+  const p=location.hash.slice(1)||'dashboard';
+  if(PAGES[p])navigate(p);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────────
+const hash=location.hash.slice(1)||'dashboard';
+navigate(hash);
+</script>
+</body>
+</html>
